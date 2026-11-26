@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "@/styles/globals.css";
+import Script from "next/script";
+import { VisitAnalytics } from "@/components/visit-analytics";
 import { BottomNav } from "@/components/bottom-nav";
 import { ToastViewport } from "@/components/toast";
 
@@ -24,13 +26,14 @@ const THEME_INIT_SCRIPT = `(()=>{try{var t=localStorage.getItem('virtue.theme.v1
 const RootLayout = ({ children }: { children: React.ReactNode }) => (
   <html lang="ko">
     <head>
+      <Script src="/first-visit.js" strategy="beforeInteractive" />
       <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
     </head>
     <body>
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-background">
         {/* Reserve room for the fixed bottom nav (incl. its safe-area inset) so
             the last bit of scrollable content never hides behind it. */}
-        <main className="flex-1 pb-[calc(7rem+env(safe-area-inset-bottom))]">{children}</main>
+        <main className="flex-1 pb-[calc(7rem+env(safe-area-inset-bottom))]"><VisitAnalytics />{children}</main>
         <BottomNav />
       </div>
       <ToastViewport />

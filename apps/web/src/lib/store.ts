@@ -97,12 +97,13 @@ const readSnapshot = (): ISnapshot => {
   }
 };
 
-const writeSnapshot = (snap: ISnapshot) => {
-  if (!isBrowser()) return;
+const writeSnapshot = (snap: ISnapshot): boolean => {
+  if (!isBrowser()) return false;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snap));
+    return true;
   } catch {
-    /* ignore quota / private-mode errors */
+    return false;
   }
 };
 
@@ -207,9 +208,10 @@ export const addDeed = (
     deeds: [...snap.deeds, saved],
     lastSyncedAt: new Date().toISOString(),
   };
-  writeSnapshot(next);
+  const stored = writeSnapshot(next);
   invalidateDeedCaches();
   notify();
+  if (stored) void window.virtueFirstVisit?.complete();
   return saved;
 };
 

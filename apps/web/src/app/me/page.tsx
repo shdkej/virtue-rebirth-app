@@ -130,6 +130,21 @@ const MePage = () => {
       </header>
 
       <Card className="px-5 py-4">
+        <button type="button" className="mr-4 text-sm font-semibold" onClick={async () => {
+          const url = "https://virtue.aws.shdkej.com/?ref=share";
+          try {
+            if (navigator.share) await navigator.share({title: "덕 쌓기 · 환생", url});
+            else { await navigator.clipboard.writeText(url); showToast("공유 링크를 복사했어요."); }
+          } catch (error) {
+            if (!(error instanceof Error && error.name === "AbortError")) window.prompt("공유 링크를 복사하세요.", url);
+          }
+        }}>친구에게 앱 공유</button>
+        <button type="button" className="text-sm underline" onClick={() => window.dispatchEvent(new Event("virtue:visit-settings"))}>
+          첫 방문 분석 설정
+        </button>
+      </Card>
+
+      <Card className="px-5 py-4">
         <div className="flex items-center gap-2 text-sm font-medium">
           <MessageCircle className="h-4 w-4 text-muted-foreground" aria-hidden />
           말투
