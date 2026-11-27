@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Coffee, Download, MessageCircle, Moon, Send, Sparkles, Sun } from "lucide-react";
+import { InstallControl } from "@/components/install-control";
 import { Card } from "@/components/card";
 import { cn } from "@/lib/cn";
 import {
@@ -142,6 +143,7 @@ const MePage = () => {
         <button type="button" className="text-sm underline" onClick={() => window.dispatchEvent(new Event("virtue:visit-settings"))}>
           이용 분석 설정
         </button>
+        <InstallControl />
         <Link href="/privacy" className="mt-3 block text-sm underline">개인정보 처리방침</Link>
       </Card>
 

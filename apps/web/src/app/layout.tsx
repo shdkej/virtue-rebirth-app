@@ -7,6 +7,13 @@ import { ToastViewport } from "@/components/toast";
 
 export const metadata: Metadata = {
   title: "덕 쌓기 · 환생",
+  manifest: "/manifest.webmanifest",
+  applicationName: "덕 쌓기",
+  appleWebApp: { capable: true, title: "덕 쌓기", statusBarStyle: "default" },
+  icons: {
+    icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
   description: "오늘 1덕만 쌓아볼까요? — Brush Up Life에서 영감받은 모바일 라이프 게임",
 };
 
@@ -40,6 +47,7 @@ const RootLayout = ({ children }: { children: React.ReactNode }) => (
   <html lang="ko">
     <head>
       <script dangerouslySetInnerHTML={{ __html: DOMAIN_MOVE_SCRIPT }} />
+      {process.env.NODE_ENV === "production" && <Script src="/pwa.js" strategy="beforeInteractive" />}
       <Script src="/first-visit.js" strategy="beforeInteractive" />
       <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
     </head>
