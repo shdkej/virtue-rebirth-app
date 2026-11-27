@@ -64,13 +64,13 @@ export const BottomNav = () => {
         // Viewport-anchored (not sticky) so refresh gestures, address-bar show/
         // hide, and scroll never detach it; centered within the app's max width.
         "fixed bottom-0 left-1/2 z-50 w-full max-w-md -translate-x-1/2",
-        "pb-[env(safe-area-inset-bottom)] transition-transform duration-200 will-change-transform",
+        "transition-transform duration-200 will-change-transform",
         // Slide fully below the fold while the soft keyboard is open.
         keyboardOpen && "pointer-events-none translate-y-full",
       )}
     >
       <div className="relative">
-        <div className="grid grid-cols-[1fr_5.5rem_1fr] items-stretch border-t border-border bg-background/85 backdrop-blur-md">
+        <div className="grid grid-cols-[1fr_5.5rem_1fr] items-stretch border-t border-border bg-background/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
           <Link
             href="/"
             aria-current={leftActive ? "page" : undefined}
