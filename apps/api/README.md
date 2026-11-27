@@ -1,6 +1,6 @@
 # virtue-rebirth-lambda
 
-iOS 앱(`virtue-rebirth-ios`)이 호출하는 채점 API. SST v3 + AWS API Gateway v2 + Lambda (`ap-northeast-2`).
+Virtue 웹과 iOS 앱이 호출하는 채점 API. SST v3 + AWS API Gateway v2 + Lambda (`ap-northeast-2`).
 **LLM은 Google Gemini** (`gemini-2.5-flash`). API 키는 SST Secret에만 저장.
 
 ## 엔드포인트
@@ -46,6 +46,7 @@ pnpm dev   # 로컬 핸들러 변경이 즉시 클라우드 Lambda에 반영
 curl -X POST https://score-dev.virtue.aws.shdkej.com/score \
   -H 'content-type: application/json' \
   -d '{
+    "browserId": "83bc57a2-01e2-43cc-85f1-5deaed4ca6bb",
     "imageBase64": "<base64>",
     "mimeType": "image/jpeg",
     "memo": "할머니 짐 들어드렸어요",
@@ -60,8 +61,14 @@ curl -X POST https://score-dev.virtue.aws.shdkej.com/score \
 ```bash
 curl -X POST https://score.virtue.aws.shdkej.com/score \
   -H 'content-type: application/json' \
-  -d '{"memo":"아침에 엘리베이터 문을 잡아줬어요","toneMode":"soft"}'
+  -d '{"browserId":"83bc57a2-01e2-43cc-85f1-5deaed4ca6bb","memo":"아침에 엘리베이터 문을 잡아줬어요","toneMode":"soft"}'
 ```
+
+## 브라우저 제출 한도
+
+웹은 브라우저에서 생성한 UUID v4를 `browserId`로 전송한다. 채점과 재채점은 합쳐 하루 3회이며 한국 시간 자정에 횟수가 갱신된다. 본문 검증 뒤 DynamoDB 조건부 쓰기로 1회를 예약하고 Gemini를 호출한다. 모델 자체 재시도는 이 1회에 포함된다. 한도에 도달하면 `429 daily_submission_limit`을 반환하고 저장소 오류는 `503 submission_quota_unavailable`로 반환한다. 기존 네이티브 앱은 제출 ID 없이 계속 호출할 수 있다.
+
+`apps/api`에서 `npm test`를 실행하면 로컬 DynamoDB 에뮬레이터로 동시 제출, 브라우저 간 분리, 한국 자정, 초과·오류 응답을 검증한다. 실서비스 자격 증명은 필요하지 않다.
 
 ## 보안 노트
 

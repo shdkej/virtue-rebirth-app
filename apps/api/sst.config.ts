@@ -14,6 +14,13 @@ export default $config({
   async run() {
     const geminiKey = new sst.Secret("GEMINI_API_KEY");
 
+    const submissionQuota = new sst.aws.Dynamo("BrowserSubmissionQuota", {
+      fields: { id: "string" },
+      primaryIndex: { hashKey: "id" },
+      ttl: "expiresAt",
+      transform: { table: { pointInTimeRecovery: { enabled: false } } },
+    });
+
     const domainName =
       $app.stage === "production"
         ? "score.virtue.aws.shdkej.com"
@@ -24,6 +31,20 @@ export default $config({
         : ["https://virtue.aws.shdkej.com", "http://localhost:3000", "http://localhost:3001"];
 
     const api = new sst.aws.ApiGatewayV2("ScoreApi", {
+      transform: {
+        route: {
+          // Resolve table outputs after SST builds the route function during previews.
+          handler(args) {
+            if (args.handler !== "src/handler.handler") return;
+            args.permissions = [{ actions: ["dynamodb:UpdateItem"], resources: [submissionQuota.arn] }];
+            args.environment = {
+              SUBMISSION_TABLE: submissionQuota.name,
+              SCORING_MODEL: "gemini-2.5-flash",
+              SCORING_MODEL_FALLBACK: "gemini-2.5-flash-lite",
+            };
+          },
+        },
+      },
       domain: {
         name: domainName,
         dns: sst.aws.dns({ zone: "Z07242312C5BE3VLQW344" }),
@@ -47,12 +68,6 @@ export default $config({
       memory: "512 MB",
       concurrency: { reserved: SCORE_MAX_CONCURRENCY },
       link: [geminiKey],
-      environment: {
-        // gemini-3-pro-preview는 무료 키로 호출 불가(free tier quota=0).
-        // README 문서값이자 무료 키로 동작하는 모델로 사용.
-        SCORING_MODEL: "gemini-2.5-flash",
-        SCORING_MODEL_FALLBACK: "gemini-2.5-flash-lite",
-      },
     });
 
     return {

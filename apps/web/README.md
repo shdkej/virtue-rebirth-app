@@ -27,7 +27,7 @@ pnpm start       # 프로덕션 서버 (build 후)
 - Next.js 16 (App Router, Turbopack) + React 19.2 + TypeScript
 - Tailwind CSS v4 + OKLCH 토큰 + Pretendard Variable
 - lucide-react 아이콘
-- 기본 운영은 mock 채점. `NEXT_PUBLIC_SCORING_MODE=ai` 설정 시 `/api/score` 또는 `NEXT_PUBLIC_SCORE_API_URL`의 Lambda 채점 API를 호출하고 실패하면 mock 폴백.
+- 기본 운영은 mock 채점. `NEXT_PUBLIC_SCORING_MODE=ai` 설정 시 `/api/score` 또는 `NEXT_PUBLIC_SCORE_API_URL`의 Lambda 채점 API를 호출합니다. 일반 호출 오류에는 mock 폴백을 제공하고 일일 제출 한도 도달 시 채점을 차단합니다.
 - 데이터는 로컬 localStorage (외부 DB/사진 저장소 없음 — 추후 변경 예정)
 
 ## 메뉴 (5개, 하단 탭)
@@ -60,6 +60,7 @@ pnpm start       # 프로덕션 서버 (build 후)
 
 ```json
 {
+  "browserId": "83bc57a2-01e2-43cc-85f1-5deaed4ca6bb",
   "imageBase64": "<base64, optional>",
   "mimeType": "image/jpeg|image/png|image/webp|image/heic|image/heif",
   "memo": "선택, 500자 이내",
@@ -72,7 +73,7 @@ pnpm start       # 프로덕션 서버 (build 후)
 응답 (200):
 
 ```json
-{ "source": "ai", "model": "gemini-3-pro-preview", "score": 3, "comment": "...", "tags": ["배려","일상"] }
+{ "source": "ai", "model": "gemini-2.5-flash", "score": 3, "comment": "...", "tags": ["배려","일상"] }
 ```
 
 상태 코드:
@@ -80,7 +81,8 @@ pnpm start       # 프로덕션 서버 (build 후)
 - `200` — AI 채점 성공.
 - `400` — 요청 스키마 불일치.
 - `502` — AI 호출 실패 또는 응답 파싱 실패. 클라이언트는 자동 mock 폴백.
-- API 호출 실패나 non-200 응답은 클라이언트에서 자동 mock 폴백.
+- `429 daily_submission_limit` — 오늘 제출 횟수를 모두 사용했습니다. 이전 채점 결과를 유지합니다.
+- `503 submission_quota_unavailable` — 서버 횟수 저장소 오류. Gemini 호출은 중단하며 브라우저의 남은 횟수 내에서 임시 판정을 제공합니다.
 
 ### 환경 변수
 
@@ -88,7 +90,7 @@ pnpm start       # 프로덕션 서버 (build 후)
 
 | 키 | 기본값 | 설명 |
 |---|---|---|
-| `NEXT_PUBLIC_SCORING_MODE` | `mock` | `mock`이면 외부 AI 호출 없이 mock 채점. `ai`이면 채점 API 호출 후 실패 시 mock 폴백. |
+| `NEXT_PUBLIC_SCORING_MODE` | `mock` | `mock`이면 외부 AI 호출 없이 mock 채점. `ai`이면 채점 API 호출. 일반 오류에는 mock 폴백, 일일 한도 초과 시 중단. |
 | `NEXT_PUBLIC_SCORE_API_URL` | `/api/score` | 정적 export에서 Lambda 채점 API를 직접 호출할 때 사용. 예: `https://score.virtue.aws.shdkej.com/score`. |
 | `SCORE_LAMBDA_URL` | `https://score.virtue.aws.shdkej.com/score` | 동적 Next API route가 프록시할 Lambda URL. |
 
@@ -101,7 +103,7 @@ pnpm start       # 프로덕션 서버 (build 후)
 - 환생 진화 시 바텀 시트 + sparkle-rise 키프레임 ✨.
 - 토스트는 페이지 어디서나 `showToast(msg)`로 호출 (no external lib).
 - 일일 30덕 상한 도달 시 저장 차단 + "오늘은 충분히 쌓았어요. 내일 또 봐요." 토스트.
-- 재채점은 한 사이클에 3회까지.
+- 채점과 재채점은 같은 브라우저에서 합쳐 하루 3회입니다. 여러 탭과 새로고침에 횟수가 유지되고 한국 시간 자정에 새로 시작합니다. mock 판정도 같은 한도에 포함되며 저장에는 횟수를 사용하지 않습니다.
 - 테마는 layout `<head>` 인라인 스크립트로 hydration 전에 적용 → 플래시 없음.
 
 ## 디자인 시스템

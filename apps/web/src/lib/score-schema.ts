@@ -9,6 +9,7 @@ export const ALLOWED_MIME = [
 ] as const;
 
 export const ScoreRequestSchema = z.object({
+  browserId: z.uuidv4(),
   imageBase64: z
     .string()
     .min(1)

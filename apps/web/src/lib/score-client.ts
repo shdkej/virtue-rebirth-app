@@ -1,5 +1,7 @@
 import { mockJudge, type IJudgeResult, type ITone } from "./judge";
 import { ALLOWED_MIME } from "./score-schema";
+import { reserveLocalSubmission, syncServerUsage, SubmissionLimitError } from "./submission-quota";
+import type { SubmissionUsage } from "../../../../shared/submission-quota";
 
 export type IJudgeSource = "ai" | "mock";
 
@@ -54,6 +56,7 @@ export const judgeWithFallback = async (params: {
     return { ...mockJudge(memo, tone), source: "mock" };
   }
 
+  const { browserId } = await reserveLocalSubmission();
   if (process.env.NEXT_PUBLIC_SCORING_MODE !== "ai") {
     return { ...mockJudge(memo, tone), source: "mock" };
   }
@@ -69,22 +72,31 @@ export const judgeWithFallback = async (params: {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        browserId,
         ...(image ? { imageBase64: image.base64, mimeType: image.mimeType } : {}),
         memo: trimmedMemo || undefined,
         toneMode: tone,
       }),
     });
 
-    if (!res.ok) {
-      return { ...mockJudge(memo, tone), source: "mock", fallbackReason: "api_error" };
-    }
-
-    const data = (await res.json()) as {
+    const data = await res.json().catch(() => ({})) as {
+      error?: string;
+      quota?: SubmissionUsage;
       score: number;
       comment: string;
       tags: string[];
       model?: string;
     };
+    if (res.status === 429 && data.error === "daily_submission_limit") {
+      if (data.quota) await syncServerUsage(data.quota).catch(() => undefined);
+      throw new SubmissionLimitError();
+    }
+    if (data.quota && Number.isInteger(data.quota.used) && Number.isInteger(data.quota.day)) {
+      await syncServerUsage(data.quota);
+    }
+    if (!res.ok || typeof data.score !== "number") {
+      return { ...mockJudge(memo, tone), source: "mock", fallbackReason: "api_error" };
+    }
 
     return {
       score: data.score,
@@ -93,7 +105,8 @@ export const judgeWithFallback = async (params: {
       source: "ai",
       model: data.model,
     };
-  } catch {
+  } catch (error) {
+    if (error instanceof SubmissionLimitError) throw error;
     return { ...mockJudge(memo, tone), source: "mock", fallbackReason: "network_error" };
   }
 };

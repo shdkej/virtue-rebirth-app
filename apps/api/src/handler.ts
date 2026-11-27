@@ -3,9 +3,11 @@ import { GoogleGenerativeAI, SchemaType, type Schema } from "@google/generative-
 import { z } from "zod";
 import { Resource } from "sst";
 import { buildSystemPrompt } from "./scorePrompt.js";
+import { reserveSubmission } from "./submissionQuota.js";
 
 const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"] as const;
 const RequestSchema = z.object({
+  browserId: z.uuidv4().optional(),
   imageBase64: z.string().min(1).max(7_500_000).optional(),
   mimeType: z.enum(ALLOWED_MIME).optional(),
   memo: z.string().max(500).optional(),
@@ -93,6 +95,20 @@ export const handler = async (
   if (!parsed.success) return json(400, { error: "invalid_request", detail: parsed.error.issues });
 
   const { imageBase64, mimeType, memo, toneMode = "soft" } = parsed.data;
+  const { browserId } = parsed.data;
+  // Native app versions use this endpoint without a browser identity.
+  if ((event.headers?.origin || event.headers?.Origin) && !browserId) {
+    return json(400, { error: "browser_id_required" });
+  }
+  let quota;
+  if (browserId) {
+    try {
+      quota = await reserveSubmission(browserId);
+    } catch {
+      return json(503, { error: "submission_quota_unavailable" });
+    }
+    if (!quota.accepted) return json(429, { error: "daily_submission_limit", quota });
+  }
   const primary = process.env.SCORING_MODEL ?? "gemini-3-pro-preview";
   const fallback = process.env.SCORING_MODEL_FALLBACK ?? "gemini-2.5-flash";
   const gemini = new GoogleGenerativeAI(Resource.GEMINI_API_KEY.value);
@@ -141,16 +157,17 @@ export const handler = async (
   // 1차: primary 모델 → 실패 시 fallback 모델로 재시도
   try {
     const data = await call(primary);
-    return json(200, { source: "ai", model: primary, ...data });
+    return json(200, { source: "ai", model: primary, quota, ...data });
   } catch (primaryErr) {
     const primaryMsg = primaryErr instanceof Error ? primaryErr.message : "unknown";
     try {
       const data = await call(fallback);
-      return json(200, { source: "ai_fallback", model: fallback, primaryError: primaryMsg, ...data });
+      return json(200, { source: "ai_fallback", model: fallback, quota, primaryError: primaryMsg, ...data });
     } catch (fallbackErr) {
       const fallbackMsg = fallbackErr instanceof Error ? fallbackErr.message : "unknown";
       return json(502, {
         error: "ai_call_failed",
+        quota,
         primaryModel: primary,
         primaryError: primaryMsg,
         fallbackModel: fallback,

@@ -20,7 +20,9 @@ import {
 import { DAILY_CAP } from "@/lib/mock-data";
 import { getRecentlyUnlocked, type ISpecies } from "@/lib/species";
 
-const MAX_REROLLS = 3;
+import {
+  DAILY_SUBMISSIONS, nextReset, QUOTA_CHANNEL, readRemaining, submissionDay, SubmissionLimitError,
+} from "@/lib/submission-quota";
 
 // AI vs mock label. In mock mode we don't promise "AI 채점" since the runtime
 // returns mock judgements. NEXT_PUBLIC_SCORING_MODE is the same env the
@@ -41,6 +43,9 @@ const AddDeedPage = () => {
   const [memo, setMemo] = useState("");
   const [judging, setJudging] = useState(false);
   const [result, setResult] = useState<IJudgeOutcome | null>(null);
+  const [remaining, setRemaining] = useState<number | null>(null);
+  const [quotaUnavailable, setQuotaUnavailable] = useState(false);
+  const judgingRef = useRef(false);
   const [rerolls, setRerolls] = useState(0);
   const [unlocked, setUnlocked] = useState<ISpecies | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -56,6 +61,32 @@ const AddDeedPage = () => {
       if (preview) URL.revokeObjectURL(preview);
     };
   }, [preview]);
+
+  useEffect(() => {
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const refresh = () => {
+      clearTimeout(timer);
+      timer = setTimeout(refresh, nextReset(submissionDay()) - Date.now() + 50);
+      void readRemaining().then((value) => {
+        if (active) { setRemaining(value); setQuotaUnavailable(false); }
+      }).catch(() => {
+        if (active) { setRemaining(null); setQuotaUnavailable(true); }
+      });
+    };
+    const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(QUOTA_CHANNEL);
+    if (channel) channel.onmessage = refresh;
+    refresh();
+    window.addEventListener(QUOTA_CHANNEL, refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      channel?.close();
+      window.removeEventListener(QUOTA_CHANNEL, refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
 
   // Keep the latest engagement state available to the unmount handler.
   useEffect(() => {
@@ -98,8 +129,9 @@ const AddDeedPage = () => {
   };
 
   const runJudge = async () => {
+    if (judgingRef.current || !remaining) return;
+    judgingRef.current = true;
     setJudging(true);
-    setResult(null);
     const startedAt = Date.now();
     try {
       const outcome = await judgeWithFallback({ file, memo, tone });
@@ -119,14 +151,14 @@ const AddDeedPage = () => {
         showToast("AI가 잠깐 졸고 있어요. 임시 판정으로 보여드릴게요.");
       }
     } catch (err) {
-      // judgeWithFallback already returns mock on failure, but guard anyway.
-      posthog.captureException(err instanceof Error ? err : new Error(String(err)), {
-        flow: "deed-judge",
-        has_photo: !!file,
-        tone,
-      });
-      throw err;
+      if (err instanceof SubmissionLimitError) {
+        setRemaining(0);
+        showToast("오늘 채점 3회를 모두 사용했어요. 한국 시간 자정에 다시 채점할 수 있어요.");
+      } else {
+        showToast("브라우저에서 제출 횟수를 확인할 수 없어요. 사이트 저장소 설정을 확인해 주세요.");
+      }
     } finally {
+      judgingRef.current = false;
       setJudging(false);
     }
   };
@@ -148,10 +180,10 @@ const AddDeedPage = () => {
   };
 
   const onReroll = () => {
-    if (rerolls >= MAX_REROLLS) return;
+    if (!remaining || judgingRef.current) return;
     const next = rerolls + 1;
     setRerolls(next);
-    posthog.capture("deed_rerolled", { reroll_number: next, rerolls_left: MAX_REROLLS - next });
+    posthog.capture("deed_rerolled", { reroll_number: next, rerolls_left: remaining - 1 });
     runJudge();
   };
 
@@ -221,7 +253,7 @@ const AddDeedPage = () => {
     }, 200);
   };
 
-  const rerollsLeft = MAX_REROLLS - rerolls;
+  const rerollsLeft = remaining ?? 0;
   const wouldExceedCap =
     !!result &&
     capEnabled &&
@@ -305,10 +337,15 @@ const AddDeedPage = () => {
           <Link href="/privacy" target="_blank" rel="noopener" className="underline">개인정보 처리방침 (새 창)</Link>
         </p>
       )}
+      <p role="status" className="px-1 text-xs leading-relaxed text-muted-foreground">
+        {quotaUnavailable
+          ? "브라우저에서 제출 횟수를 확인할 수 없어요. 사이트 저장소 사용을 허용해 주세요."
+          : `오늘 채점 ${remaining ?? "…"}회 남음 · 채점과 ‘한 번 더’를 합쳐 이 브라우저에서 하루 ${DAILY_SUBMISSIONS}회까지 이용할 수 있어요. 한국 시간 자정에 다시 시작해요.`}
+      </p>
       <div className="flex gap-2">
         <button
           type="button"
-          disabled={judging || !canJudge}
+          disabled={judging || !canJudge || !remaining}
           aria-describedby={IS_AI_MODE ? "score-privacy" : undefined}
           onClick={onJudge}
           className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--brand)] px-4 py-3.5 text-sm font-semibold text-white shadow-lg shadow-[color-mix(in_oklab,var(--brand),transparent_70%)] transition active:scale-[0.98] disabled:opacity-60"
@@ -330,6 +367,7 @@ const AddDeedPage = () => {
             type="button"
             onClick={onReset}
             className="flex items-center justify-center rounded-2xl border border-border bg-card px-4 text-muted-foreground"
+            disabled={judging}
             aria-label="초기화"
           >
             <RotateCw className="h-4 w-4" />
@@ -417,7 +455,7 @@ const AddDeedPage = () => {
             <button
               type="button"
               onClick={onSave}
-              disabled={wouldExceedCap}
+              disabled={wouldExceedCap || judging}
               className="flex flex-1 items-center justify-center rounded-xl bg-[var(--positive)] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
             >
               저장
