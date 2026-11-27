@@ -298,10 +298,18 @@ const AddDeedPage = () => {
         <div className="mt-1 text-right text-[10px] text-muted-foreground tabular-nums">{memo.length}/120</div>
       </Card>
 
+      {IS_AI_MODE && (
+        <p id="score-privacy" className="px-1 text-xs leading-relaxed text-muted-foreground">
+          채점하거나 다시 채점하면 입력한 사진·메모와 선택한 말투를 Google Gemini로 보냅니다.
+          얼굴·이름·연락처는 빼 주세요.{" "}
+          <Link href="/privacy" target="_blank" rel="noopener" className="underline">개인정보 처리방침 (새 창)</Link>
+        </p>
+      )}
       <div className="flex gap-2">
         <button
           type="button"
           disabled={judging || !canJudge}
+          aria-describedby={IS_AI_MODE ? "score-privacy" : undefined}
           onClick={onJudge}
           className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--brand)] px-4 py-3.5 text-sm font-semibold text-white shadow-lg shadow-[color-mix(in_oklab,var(--brand),transparent_70%)] transition active:scale-[0.98] disabled:opacity-60"
         >
@@ -392,6 +400,7 @@ const AddDeedPage = () => {
             </button>
             <button
               type="button"
+              aria-describedby={IS_AI_MODE ? "score-privacy" : undefined}
               onClick={onReroll}
               disabled={rerollsLeft <= 0 || judging}
               className="flex flex-1 items-center justify-center gap-1 rounded-xl border border-border px-3 py-2 text-xs text-muted-foreground disabled:opacity-40"
