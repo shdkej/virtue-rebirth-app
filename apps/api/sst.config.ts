@@ -20,7 +20,7 @@ export default $config({
         : `score-${$app.stage}.virtue.aws.shdkej.com`;
     const allowedOrigins =
       $app.stage === "production"
-        ? ["https://virtue.aws.shdkej.com", "https://virtue.oracle.shdkej.com"]
+        ? ["https://virtue.minimalcollector.com", "https://virtue.aws.shdkej.com", "https://virtue.oracle.shdkej.com"]
         : ["https://virtue.aws.shdkej.com", "http://localhost:3000", "http://localhost:3001"];
 
     const api = new sst.aws.ApiGatewayV2("ScoreApi", {

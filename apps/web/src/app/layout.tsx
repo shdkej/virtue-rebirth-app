@@ -23,9 +23,23 @@ export const viewport: Viewport = {
 // Keeps in sync with `THEME_KEY` in src/lib/store.ts ("virtue.theme.v1").
 const THEME_INIT_SCRIPT = `(()=>{try{var t=localStorage.getItem('virtue.theme.v1');if(t==='dark')document.documentElement.classList.add('dark');}catch(e){}})();`;
 
+// Browser records belong to their origin. Keep the old host usable when it holds app state.
+const DOMAIN_MOVE_SCRIPT = `(() => {
+  if (location.hostname !== "virtue.aws.shdkej.com") return;
+  try {
+    if ([localStorage, sessionStorage].some(store =>
+      Object.keys(store).some(key => key.startsWith("virtue."))
+    )) return;
+  } catch { return; }
+  const target = new URL(location.href);
+  target.hostname = "virtue.minimalcollector.com";
+  location.replace(target.href);
+})();`;
+
 const RootLayout = ({ children }: { children: React.ReactNode }) => (
   <html lang="ko">
     <head>
+      <script dangerouslySetInnerHTML={{ __html: DOMAIN_MOVE_SCRIPT }} />
       <Script src="/first-visit.js" strategy="beforeInteractive" />
       <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
     </head>

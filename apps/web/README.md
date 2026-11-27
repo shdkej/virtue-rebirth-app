@@ -52,7 +52,7 @@ pnpm start       # 프로덕션 서버 (build 후)
 
 로컬 기본값은 `NEXT_PUBLIC_SCORING_MODE=mock` 입니다. 이 경우 사진이나 메모를 입력해도 외부 AI를 호출하지 않고 mock 채점만 사용합니다.
 
-`NEXT_PUBLIC_SCORING_MODE=ai` 로 바꾸면 `/api/score` 또는 `NEXT_PUBLIC_SCORE_API_URL` (POST)를 호출합니다. 정적 배포(`https://virtue.aws.shdkej.com`)는 `NEXT_PUBLIC_SCORE_API_URL=https://score.virtue.aws.shdkej.com/score`로 Lambda를 직접 호출합니다.
+`NEXT_PUBLIC_SCORING_MODE=ai` 로 바꾸면 `/api/score` 또는 `NEXT_PUBLIC_SCORE_API_URL` (POST)를 호출합니다. 정적 배포(`https://virtue.minimalcollector.com`)는 `NEXT_PUBLIC_SCORE_API_URL=https://score.virtue.aws.shdkej.com/score`로 Lambda를 직접 호출합니다.
 
 `/add`에서는 사진 또는 메모 중 하나가 있어야 채점 버튼이 활성화됩니다. 모바일 사진첩 선택을 막지 않도록 file input은 `capture`를 강제하지 않습니다.
 
@@ -122,7 +122,7 @@ src/
 
 ## 현재 웹 배포
 
-- 운영: `https://virtue.aws.shdkej.com`. 소스는 이 저장소 `apps/web`, 정적 산출물·AWS 게시 선언은 Space `infra-aws-static-sites/sites/virtue/dist`가 소유합니다. 과거 Oracle 서버 주소는 현재 정적 웹의 배포 진입점이 아닙니다.
+- 운영: `https://virtue.minimalcollector.com`. 소스는 이 저장소 `apps/web`, 정적 산출물·AWS 게시 선언은 Space `infra-aws-static-sites/sites/virtue/dist`가 소유합니다. 과거 Oracle 서버 주소는 현재 정적 웹의 배포 진입점이 아닙니다.
 - `NEXT_OUTPUT=export NEXT_PUBLIC_SCORING_MODE=ai NEXT_PUBLIC_SCORE_API_URL=https://score.virtue.aws.shdkej.com/score pnpm build`로 `out/`을 생성합니다. `NEXT_PUBLIC_POSTHOG_KEY`에는 기존 공용 프로젝트의 **공개 수집 키**를 빌드 환경에서 설정합니다. 개인 Query API 키를 넣지 않습니다.
 - 사진·메모·기록은 앱의 기존 로컬 저장소 정책을 따르며, 채점 시에만 별도 Lambda를 호출합니다. 정적 export에서는 Next `/api/score` 프록시와 `/ingest` rewrite를 사용하지 않습니다.
 - 빌드·아래 계측 테스트 후 `out/`의 객체를 Space의 기존 `sites/virtue/dist/`에 반영하고 기본 브랜치에 push합니다. 기존 AWS 정적 사이트 워크플로우 성공과 라이브 동작을 확인합니다. 다른 사이트나 사용자 데이터는 삭제하지 않습니다.
@@ -152,6 +152,6 @@ PostHog로 전송합니다. 기존 `virtue.firstVisitConsent.v1` 동의를 자�
 검증: `node --test scripts/first-visit.test.cjs`, `pnpm build`(TypeScript 포함).
 `node scripts/verify-pmf.cjs`는 Playwright Core와 Chrome 환경에서 정적 export를 띄워 실제
 덕행 저장, 새 동의, 2일 뒤 재이용, 철회, 개인정보 미전송을 검사합니다. 모든 외부 수집은
-가로채므로 시험 데이터는 운영에 보내지 않습니다. `LIVE_BASE=https://virtue.aws.shdkej.com`
+가로채므로 시험 데이터는 운영에 보내지 않습니다. `LIVE_BASE=https://virtue.minimalcollector.com`
 으로 게시 후 동일 검사를 수행할 수 있습니다. 2026-11-27 기존 `pnpm lint`는 변경 전부터
 ESLint 설정의 `react-hooks` 플러그인 누락으로 실행되지 않아 별도 한계로 기록합니다.

@@ -131,7 +131,7 @@ const MePage = () => {
 
       <Card className="px-5 py-4">
         <button type="button" className="mr-4 text-sm font-semibold" onClick={async () => {
-          const url = "https://virtue.aws.shdkej.com/?ref=share";
+          const url = "https://virtue.minimalcollector.com/?ref=share";
           try {
             if (navigator.share) await navigator.share({title: "덕 쌓기 · 환생", url});
             else { await navigator.clipboard.writeText(url); showToast("공유 링크를 복사했어요."); }
@@ -312,6 +312,10 @@ const MePage = () => {
         >
           export.json 다운로드
         </button>
+        <p className="mt-3 text-xs text-muted-foreground">
+          주소 변경 전에 쓴 기록은 같은 브라우저에서{" "}
+          <a className="underline" href="https://virtue.aws.shdkej.com/deeds">이전 주소의 덕행 기록</a>을 열어 확인하세요.
+        </p>
       </Card>
 
       <div className="pt-2 text-center">
