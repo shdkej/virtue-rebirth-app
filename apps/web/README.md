@@ -17,7 +17,7 @@ pnpm dev      # http://localhost:8030
 
 ```bash
 pnpm typecheck   # tsc --noEmit
-pnpm lint        # next lint
+pnpm lint        # eslint .
 pnpm build       # 정적 prerender
 pnpm start       # 프로덕션 서버 (build 후)
 ```
@@ -42,7 +42,7 @@ pnpm start       # 프로덕션 서버 (build 후)
 
 - `src/lib/store.ts` — `useSyncExternalStore` 기반 localStorage 영속 상태.
   - 키: `virtue.rebirth.v1`, `virtue.tone.v1`, `virtue.dailycap.v1`, `virtue.theme.v1`
-  - 첫 로드 시 `MOCK_DEEDS` 14건이 시드됨.
+  - 운영 기본값은 빈 기록이며 데모 시드는 명시적으로 켠 환경에서만 사용합니다.
 - `src/lib/judge.ts` — mock 채점 풀 (메모 키워드 라우팅 + soft/casual 50+ 코멘트). AI 키가 없거나 호출 실패 시 폴백 경로.
 - `src/lib/score-client.ts` / `src/app/api/score/route.ts` — Lambda 채점 API 호출. `IJudgeOutcome.source = "ai" | "mock"`.
 - `src/lib/species.ts` — 11단계 (돌→천계의 무언가). 단계마다 `trait`/`evolutionLine`/`nextHint`.
@@ -120,11 +120,12 @@ src/
 └── styles/globals.css      # OKLCH 토큰 + 커스텀 키프레임
 ```
 
-## 현재 배포 결정
+## 현재 웹 배포
 
-- 일단 배포: `https://virtue.oracle.shdkej.com`
-- 사진/외부 저장소: 사용하지 않음. 현재는 localStorage 중심으로 테스트하고 추후 변경.
-- 채점: 일단 mock으로 테스트. Claude Vision은 나중에 켜기.
+- 운영: `https://virtue.aws.shdkej.com`. 소스는 이 저장소 `apps/web`, 정적 산출물·AWS 게시 선언은 Space `infra-aws-static-sites/sites/virtue/dist`가 소유합니다. 과거 Oracle 서버 주소는 현재 정적 웹의 배포 진입점이 아닙니다.
+- `NEXT_OUTPUT=export NEXT_PUBLIC_SCORING_MODE=ai NEXT_PUBLIC_SCORE_API_URL=https://score.virtue.aws.shdkej.com/score pnpm build`로 `out/`을 생성합니다. `NEXT_PUBLIC_POSTHOG_KEY`에는 기존 공용 프로젝트의 **공개 수집 키**를 빌드 환경에서 설정합니다. 개인 Query API 키를 넣지 않습니다.
+- 사진·메모·기록은 앱의 기존 로컬 저장소 정책을 따르며, 채점 시에만 별도 Lambda를 호출합니다. 정적 export에서는 Next `/api/score` 프록시와 `/ingest` rewrite를 사용하지 않습니다.
+- 빌드·아래 계측 테스트 후 `out/`의 객체를 Space의 기존 `sites/virtue/dist/`에 반영하고 기본 브랜치에 push합니다. 기존 AWS 정적 사이트 워크플로우 성공과 라이브 동작을 확인합니다. 다른 사이트나 사용자 데이터는 삭제하지 않습니다.
 
 ## 다음 단계
 
@@ -133,4 +134,24 @@ src/
 - shadcn/ui base-nova 컴포넌트 도입 (Drawer로 업로드 모달 교체)
 - 친구 공유 / 도전 과제 / 푸시 (MVP 이후)
 
-첫 방문 분석은 앱 화면의 별도 동의를 받은 브라우저에서만 `first_session_started`와 최초 저장 성공 시점의 `first_session_activated`를 PostHog에 보냅니다. 가입 정보·메모·사진·점수는 이 두 이벤트에 포함되지 않습니다. ‘나’에서 분석 선택을 바꾸거나 `https://virtue.aws.shdkej.com/?ref=share`를 공유할 수 있습니다. 첫 관측에서 유입 경로를 고정하고, 30분 비활성·24시간 최대 길이로 첫 세션을 닫습니다. 이미 덕행 기록이 있는 브라우저는 새 방문에서 제외합니다.
+## 동의 기반 PMF 계측
+
+`public/first-visit.js`는 Policycock의 같은 프로토콜과 함께 관리합니다. 화면의 새 동의
+`virtue.pmfConsent.v2`를 받은 브라우저에서만 첫 진입·첫 세션 덕행 저장·이후 덕행 저장을
+PostHog로 전송합니다. 기존 `virtue.firstVisitConsent.v1` 동의를 자동 승계하지 않습니다.
+메모·사진·점수·덕행 ID·이메일은 이 이벤트에 포함하지 않습니다. 기존 SDK 자동 수집은
+기본 거부·메모리 모드로 닫아 별도 동의 경로를 우회하지 못하게 합니다.
+
+- `first_session_started` / `first_session_activated`: 첫 세션(30분 비활성·최대 24시간).
+- `pmf_core_completed`: 실제 로컬 저장 성공 때 전송. 같은 익명 ID로 이후 핵심 행동을 연결합니다.
+- `virtue.pmf.v1.user|qa`: 고정 30일 유효기간의 익명 ID와 미전송 이벤트 최대 50개. 재전송은 같은 UUID·시각을 쓰며, 만료 후 다음 이용에서 ID를 교체하고 과거 ID와 연결하지 않습니다.
+- `pmf_identity_version=1`이 있는 신규 진입만 재사용 코호트로 측정합니다. 이미 기록이 있거나 첫 방문 완료 표시가 있는 브라우저를 신규 유입으로 다시 등록하지 않습니다.
+- ‘나’ → 이용 분석 설정에서 철회하면 로컬 ID·미전송 큐를 지우고 이후 수집을 중단합니다. GPC/DNT·저장소/Web Locks 불가 환경은 수집하지 않습니다. 삭제·기기 변경으로 연결이 끊기므로 실사용자 수가 아닌 관측 브라우저 수입니다.
+- `?qa=1&ref=share`는 별도 합성 식별자를 쓰며 운영 집계에서 제외합니다. PostHog 공용 이벤트 보관 설정은 1년입니다. 서버 원천을 조회하는 Grafana의 PMF 집계는 `monitoring_personal/posthog-exporter/pmf.js`가 소유합니다.
+
+검증: `node --test scripts/first-visit.test.cjs`, `pnpm build`(TypeScript 포함).
+`node scripts/verify-pmf.cjs`는 Playwright Core와 Chrome 환경에서 정적 export를 띄워 실제
+덕행 저장, 새 동의, 2일 뒤 재이용, 철회, 개인정보 미전송을 검사합니다. 모든 외부 수집은
+가로채므로 시험 데이터는 운영에 보내지 않습니다. `LIVE_BASE=https://virtue.aws.shdkej.com`
+으로 게시 후 동일 검사를 수행할 수 있습니다. 2026-11-27 기존 `pnpm lint`는 변경 전부터
+ESLint 설정의 `react-hooks` 플러그인 누락으로 실행되지 않아 별도 한계로 기록합니다.

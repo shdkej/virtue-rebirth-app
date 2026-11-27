@@ -140,7 +140,7 @@ const MePage = () => {
           }
         }}>친구에게 앱 공유</button>
         <button type="button" className="text-sm underline" onClick={() => window.dispatchEvent(new Event("virtue:visit-settings"))}>
-          첫 방문 분석 설정
+          이용 분석 설정
         </button>
       </Card>
 

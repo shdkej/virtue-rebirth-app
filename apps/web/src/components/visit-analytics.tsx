@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-const choiceKey = "virtue.firstVisitConsent.v1";
+const choiceKey = "virtue.pmfConsent.v2";
 type Tracker = { enter: () => Promise<void>; complete: () => Promise<void>; clear: () => void };
 declare global {
   interface Window {
@@ -55,13 +55,16 @@ export function VisitAnalytics() {
   function save(yes: boolean) {
     try { localStorage.setItem(choiceKey, yes && !blocked() ? "yes" : "no"); } catch { setOpen(false); return; }
     if (enabled()) void window.virtueFirstVisit?.enter();
-    else window.virtueFirstVisit?.clear();
+    else {
+      window.virtueFirstVisit?.clear();
+      try { localStorage.setItem("virtue.firstVisitConsent.v1", "no"); } catch {}
+    }
     setOpen(false);
   }
   if (!open) return null;
-  return <section aria-label="첫 방문 분석 설정" className="mx-5 mt-4 rounded-xl border border-border bg-background p-4 text-sm">
-    <strong>첫 방문 분석을 허용할까요?</strong>
-    <p className="mt-1 text-xs text-muted-foreground">공유 링크로 방문했는지와 첫 방문에서 덕행을 저장했는지를 PostHog(미국)로 전송합니다. 메모와 사진은 보내지 않아요. 선택은 ‘나’에서 바꿀 수 있어요.</p>
+  return <section aria-label="이용 분석 설정" className="mx-5 mt-4 rounded-xl border border-border bg-background p-4 text-sm">
+    <strong>이용 분석을 허용할까요?</strong>
+    <p className="mt-1 text-xs text-muted-foreground">첫 이용과 재이용을 알아보기 위해 익명 브라우저 ID를 30일간 저장하고, 공유 링크 유입과 덕행 저장 시각을 PostHog(미국)로 전송합니다. 메모·사진·점수는 보내지 않아요. 전송된 이벤트는 최대 1년간 보관됩니다. 거부해도 이용할 수 있고, ‘나’에서 철회하면 로컬 ID를 지우고 이후 전송을 중단합니다.</p>
     <div className="mt-3 flex gap-2">
       <button type="button" onClick={() => save(false)} className="rounded-lg border border-border px-3 py-2">허용하지 않기</button>
       <button type="button" disabled={blocked()} onClick={() => save(true)} className="rounded-lg bg-[var(--brand)] px-3 py-2 text-white">분석 허용</button>
