@@ -10,7 +10,7 @@ import { TagChip } from "@/components/tag-chip";
 import { LevelUpSheet } from "@/components/level-up-sheet";
 import { showToast } from "@/components/toast";
 import posthog from "posthog-js";
-import { judgeWithFallback, type IJudgeOutcome } from "@/lib/score-client";
+import { useAddDraft } from "@/components/add-draft";
 import {
   addDeed,
   useTone,
@@ -21,7 +21,7 @@ import { DAILY_CAP } from "@/lib/mock-data";
 import { getRecentlyUnlocked, type ISpecies } from "@/lib/species";
 
 import {
-  DAILY_SUBMISSIONS, nextReset, QUOTA_CHANNEL, readRemaining, submissionDay, SubmissionLimitError,
+  DAILY_SUBMISSIONS, nextReset, QUOTA_CHANNEL, readRemaining, submissionDay,
 } from "@/lib/submission-quota";
 
 // AI vs mock label. In mock mode we don't promise "AI 채점" since the runtime
@@ -38,29 +38,18 @@ const AddDeedPage = () => {
   const [capEnabled] = useDailyCapEnabled();
   const stats = useVirtueStats();
 
-  const [preview, setPreview] = useState<string | null>(null);
-  const [file, setFile] = useState<File | null>(null);
-  const [memo, setMemo] = useState("");
-  const [judging, setJudging] = useState(false);
-  const [result, setResult] = useState<IJudgeOutcome | null>(null);
+  const { preview, file, memo, judging, result, rerolls, notice, enter, complete, changeMemo, changePhoto, reset, judge } = useAddDraft();
   const [remaining, setRemaining] = useState<number | null>(null);
   const [quotaUnavailable, setQuotaUnavailable] = useState(false);
-  const judgingRef = useRef(false);
-  const [rerolls, setRerolls] = useState(0);
+  const navigationTimer = useRef<number | undefined>(undefined);
+  const [saved, setSaved] = useState(false);
   const [unlocked, setUnlocked] = useState<ISpecies | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  // Funnel instrumentation: did the user actually save before leaving /add,
-  // and what had they engaged with at unmount? Refs keep the unmount handler
-  // reading the latest values without re-subscribing the mount effect.
   const savedRef = useRef(false);
-  const engagementRef = useRef({ hadPhoto: false, hadMemo: false, hadJudgment: false });
 
-  useEffect(() => {
-    return () => {
-      if (preview) URL.revokeObjectURL(preview);
-    };
-  }, [preview]);
+  useEffect(enter, [enter]);
+  useEffect(() => () => window.clearTimeout(navigationTimer.current), []);
 
   useEffect(() => {
     let active = true;
@@ -88,117 +77,20 @@ const AddDeedPage = () => {
     };
   }, []);
 
-  // Keep the latest engagement state available to the unmount handler.
-  useEffect(() => {
-    engagementRef.current = {
-      hadPhoto: !!file,
-      hadMemo: memo.trim().length > 0,
-      hadJudgment: !!result,
-    };
-  }, [file, memo, result]);
-
-  // Add-flow funnel: entry on mount, abandon on unmount when nothing was saved.
-  // Pairs with deed_judge_attempted / deed_judged / deed_saved to locate the
-  // landing → add → judge → save drop-off the activation audit is chasing.
-  useEffect(() => {
-    posthog.capture("add_flow_started", {
-      scoring_mode: IS_AI_MODE ? "ai" : "mock",
-    });
-    return () => {
-      if (savedRef.current) return;
-      const { hadPhoto, hadMemo, hadJudgment } = engagementRef.current;
-      posthog.capture("add_flow_abandoned", {
-        had_photo: hadPhoto,
-        had_memo: hadMemo,
-        had_judgment: hadJudgment,
-      });
-    };
-  }, []);
-
   const onPickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const picked = e.target.files?.[0];
-    if (!picked) return;
-    const url = URL.createObjectURL(picked);
-    setPreview((prev) => {
-      if (prev) URL.revokeObjectURL(prev);
-      return url;
-    });
-    setFile(picked);
-    setResult(null);
-    setRerolls(0);
+    if (picked) changePhoto(picked);
   };
 
-  const runJudge = async () => {
-    if (judgingRef.current || !remaining) return;
-    judgingRef.current = true;
-    setJudging(true);
-    const startedAt = Date.now();
-    try {
-      const outcome = await judgeWithFallback({ file, memo, tone });
-      setResult(outcome);
-      posthog.capture("deed_judged", {
-        score: outcome.score,
-        source: outcome.source,
-        fallback_reason: outcome.fallbackReason ?? null,
-        model: outcome.model ?? null,
-        has_photo: !!file,
-        tone,
-        memo_length: memo.trim().length,
-        retry_count: rerolls,
-        duration_ms: Date.now() - startedAt,
-      });
-      if (outcome.fallbackReason) {
-        showToast("AI가 잠깐 졸고 있어요. 임시 판정으로 보여드릴게요.");
-      }
-    } catch (err) {
-      if (err instanceof SubmissionLimitError) {
-        setRemaining(0);
-        showToast("오늘 채점 3회를 모두 사용했어요. 한국 시간 자정에 다시 채점할 수 있어요.");
-      } else {
-        showToast("브라우저에서 제출 횟수를 확인할 수 없어요. 사이트 저장소 설정을 확인해 주세요.");
-      }
-    } finally {
-      judgingRef.current = false;
-      setJudging(false);
-    }
-  };
-
-  const onJudge = () => {
-    if (!file && !memo.trim()) {
-      showToast("사진을 고르거나 메모를 적어주세요.");
-      return;
-    }
-    setRerolls(0);
-    posthog.capture("deed_judge_attempted", {
-      has_photo: !!file,
-      has_memo: memo.trim().length > 0,
-      memo_length: memo.trim().length,
-      tone,
-      scoring_mode: IS_AI_MODE ? "ai" : "mock",
-    });
-    runJudge();
-  };
-
-  const onReroll = () => {
-    if (!remaining || judgingRef.current) return;
-    const next = rerolls + 1;
-    setRerolls(next);
-    posthog.capture("deed_rerolled", { reroll_number: next, rerolls_left: remaining - 1 });
-    runJudge();
-  };
-
+  const onJudge = () => { if (remaining) judge(tone, false, remaining); };
+  const onReroll = () => { if (remaining) judge(tone, true, remaining); };
   const onReset = () => {
-    if (preview) URL.revokeObjectURL(preview);
-    setPreview(null);
-    setFile(null);
-    setMemo("");
-    setResult(null);
-    setRerolls(0);
+    reset();
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const onSave = () => {
-    if (!result) return;
+    if (!result || judging || savedRef.current) return;
 
     if (capEnabled && stats.today + result.score > DAILY_CAP) {
       posthog.capture("deed_save_capped", { score: result.score, today_total: stats.today });
@@ -215,6 +107,8 @@ const AddDeedPage = () => {
       photoUrl: preview ?? undefined,
     });
     savedRef.current = true;
+    setSaved(true);
+    complete();
     const unlock = getRecentlyUnlocked(prevTotal, prevTotal + result.score);
 
     posthog.capture("deed_saved", {
@@ -239,7 +133,7 @@ const AddDeedPage = () => {
       // We do NOT auto-navigate when sheet is open — user taps 계속.
     } else {
       showToast(`저장됐어요. +${result.score}덕`);
-      window.setTimeout(() => {
+      navigationTimer.current = window.setTimeout(() => {
         router.push("/");
       }, 1400);
     }
@@ -248,7 +142,7 @@ const AddDeedPage = () => {
   const onSheetClose = () => {
     setSheetOpen(false);
     setUnlocked(null);
-    window.setTimeout(() => {
+    navigationTimer.current = window.setTimeout(() => {
       router.push("/");
     }, 200);
   };
@@ -306,6 +200,7 @@ const AddDeedPage = () => {
             type="file"
             accept={IMAGE_ACCEPT}
             className="sr-only"
+            disabled={judging || saved}
             onChange={onPickFile}
           />
         </label>
@@ -321,7 +216,8 @@ const AddDeedPage = () => {
           placeholder="뭐 했어요? 한 줄이면 충분해요."
           value={memo}
           maxLength={120}
-          onChange={(e) => setMemo(e.target.value)}
+          disabled={judging || saved}
+          onChange={(e) => changeMemo(e.target.value)}
           className="mt-1 w-full resize-none bg-transparent text-base placeholder:text-muted-foreground focus:outline-none"
         />
         <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
@@ -342,10 +238,12 @@ const AddDeedPage = () => {
           ? "브라우저에서 제출 횟수를 확인할 수 없어요. 사이트 저장소 사용을 허용해 주세요."
           : `오늘 채점 ${remaining ?? "…"}회 남음 · 채점과 ‘한 번 더’를 합쳐 이 브라우저에서 하루 ${DAILY_SUBMISSIONS}회까지 이용할 수 있어요. 한국 시간 자정에 다시 시작해요.`}
       </p>
+      {judging && <p role="status" className="px-1 text-xs text-muted-foreground">채점 중이에요. 다른 화면에 다녀와도 여기서 결과를 확인할 수 있어요.</p>}
+      {notice && <p role="status" className="px-1 text-xs text-muted-foreground">{notice}</p>}
       <div className="flex gap-2">
         <button
           type="button"
-          disabled={judging || !canJudge || !remaining}
+          disabled={judging || saved || !canJudge || !remaining}
           aria-describedby={IS_AI_MODE ? "score-privacy" : undefined}
           onClick={onJudge}
           className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--brand)] px-4 py-3.5 text-sm font-semibold text-white shadow-lg shadow-[color-mix(in_oklab,var(--brand),transparent_70%)] transition active:scale-[0.98] disabled:opacity-60"

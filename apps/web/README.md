@@ -54,7 +54,7 @@ pnpm start       # 프로덕션 서버 (build 후)
 
 `NEXT_PUBLIC_SCORING_MODE=ai` 로 바꾸면 `/api/score` 또는 `NEXT_PUBLIC_SCORE_API_URL` (POST)를 호출합니다. 정적 배포(`https://virtue.minimalcollector.com`)는 `NEXT_PUBLIC_SCORE_API_URL=https://score.virtue.aws.shdkej.com/score`로 Lambda를 직접 호출합니다.
 
-`/add`에서는 사진 또는 메모 중 하나가 있어야 채점 버튼이 활성화됩니다. 모바일 사진첩 선택을 막지 않도록 file input은 `capture`를 강제하지 않습니다.
+`/add`에서는 사진 또는 메모 중 하나가 있어야 채점 버튼이 활성화됩니다. 모바일 사진첩 선택을 막지 않도록 file input은 `capture`를 강제하지 않습니다. 같은 탭에서 앱 화면을 이동하면 사진·메모·진행 중인 채점과 결과가 메모리에 유지됩니다. 새로고침하거나 탭을 닫으면 작성 중인 내용은 지워집니다. AI 모드의 웹에서 `LIVE_BASE=http://localhost:8030 node scripts/verify-add-draft.cjs`로 응답을 가로채 화면 이동과 단일 제출·저장을 검증합니다(Playwright Core·Chrome 필요).
 
 요청:
 
