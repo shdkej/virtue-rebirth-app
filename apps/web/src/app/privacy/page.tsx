@@ -9,7 +9,7 @@ export default function PrivacyPage() {
       <Link href="/me">나 화면으로</Link>
       <header>
         <h1 className="text-2xl font-bold">개인정보 처리방침</h1>
-        <p className="mt-1 text-muted-foreground">덕 쌓기 · 환생(Virtue) 웹서비스 | 시행일 2026년 11월 27일</p>
+        <p className="mt-1 text-muted-foreground">덕 쌓기 · 환생(Virtue) 웹서비스 | 시행일 2026년 11월 28일</p>
       </header>
       <section>
         <h2>내 브라우저에 남는 기록</h2>
@@ -26,7 +26,7 @@ export default function PrivacyPage() {
       <section>
         <h2>선택할 수 있는 이용 분석</h2>
         <p>이용 분석을 허용하면 첫 이용과 재방문, 덕행 저장을 파악하기 위해 무작위 브라우저 식별자, 방문·저장 시각, 공유 링크 유입 여부를 미국의 PostHog, Inc.에 전송합니다. 분석 요청을 받을 때 IP 주소가 전달될 수 있습니다. 사진·메모·점수는 분석 이벤트에 포함하지 않습니다. 브라우저 식별자는 30일, 전송된 이벤트는 최대 1년간 보관합니다.</p>
-        <p className="mt-2">거부해도 덕행을 기록할 수 있습니다. ‘나 → 이용 분석 설정’에서 철회하면 로컬 분석 식별자를 지우고 이후 전송을 중단합니다. 이미 전송한 이벤트에는 위 보관기간이 적용됩니다.</p>
+        <p className="mt-2">같은 동의로 Google 애널리틱스에 화면 이름과 브라우저 방문 정보를 전송합니다. 방문 쿠키의 유효기간은 30일이며 광고 개인 최적화는 사용하지 않습니다. 거부해도 덕행을 기록할 수 있습니다. ‘나 → 이용 분석 설정’에서 철회하면 로컬 분석 식별자를 지우고 이후 전송을 중단합니다. 이미 전송한 이벤트에는 위 보관기간이 적용됩니다.</p>
       </section>
       <section>
         <h2>문의와 삭제 요청</h2>
