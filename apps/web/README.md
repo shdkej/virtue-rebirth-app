@@ -149,7 +149,7 @@ PostHog로 전송합니다. 기존 `virtue.firstVisitConsent.v1` 동의를 자�
 - `virtue.pmf.v1.user|qa`: 고정 30일 유효기간의 익명 ID와 미전송 이벤트 최대 50개. 재전송은 같은 UUID·시각을 쓰며, 만료 후 다음 이용에서 ID를 교체하고 과거 ID와 연결하지 않습니다.
 - `pmf_identity_version=1`이 있는 신규 진입만 재사용 코호트로 측정합니다. 이미 기록이 있거나 첫 방문 완료 표시가 있는 브라우저를 신규 유입으로 다시 등록하지 않습니다.
 - ‘나’ → 이용 분석 설정에서 철회하면 로컬 ID·미전송 큐를 지우고 이후 수집을 중단합니다. GPC/DNT·저장소/Web Locks 불가 환경은 수집하지 않습니다. 삭제·기기 변경으로 연결이 끊기므로 실사용자 수가 아닌 관측 브라우저 수입니다.
-- `?qa=1&ref=share`는 별도 합성 식별자를 쓰며 운영 집계에서 제외합니다. PostHog 공용 이벤트 보관 설정은 1년입니다. 서버 원천을 조회하는 Grafana의 PMF 집계는 `monitoring_personal/posthog-exporter/pmf.js`가 소유합니다.
+- `?qa=1&ref=share`는 별도 합성 식별자를 쓰며 운영 집계에서 제외합니다. PostHog 공용 이벤트 보관 설정은 1년입니다. 서버 원천을 조회하는 Grafana의 PMF 집계는 `monitoring-personal/posthog-exporter/pmf.js`가 소유합니다.
 
 검증: `node --test scripts/first-visit.test.cjs`, `pnpm build`(TypeScript 포함).
 `node scripts/verify-pmf.cjs`는 Playwright Core와 Chrome 환경에서 정적 export를 띄워 실제
